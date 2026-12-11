@@ -20,18 +20,23 @@ jobs:
             SRC=.
           else
             mkdir -p src
-            for z in $(find . -maxdepth 1 -iname '*.zip'); do unzip -q -o "$z" -d src; done
+            find . -maxdepth 1 -iname '*.zip' -print0 | while IFS= read -r -d '' z; do
+              echo "unzip: $z"; unzip -q -o "$z" -d src
+            done
             for i in 1 2 3; do
               [ -n "$(find src -name settings.gradle | head -1)" ] && break
-              for z in $(find src -iname '*.zip'); do
-                unzip -q -o "$z" -d "$(dirname "$z")" && rm -f "$z"
+              find src -iname '*.zip' -print0 | while IFS= read -r -d '' z; do
+                echo "nested: $z"; unzip -q -o "$z" -d "$(dirname "$z")" && rm -f "$z"
               done
             done
             G=$(find src -name settings.gradle | awk '{print length, $0}' | sort -n | head -1 | cut -d' ' -f2-)
-            [ -z "$G" ] && { echo "::error::settings.gradle not found"; exit 1; }
+            if [ -z "$G" ]; then
+              echo "::error::settings.gradle not found"; ls -la; exit 1
+            fi
             SRC=$(dirname "$G")
           fi
           echo "SRC=$SRC" >> "$GITHUB_ENV"
+          echo "project dir: $SRC"
 
       - uses: actions/setup-java@v4
         with:
